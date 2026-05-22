@@ -11,7 +11,7 @@ cargo run --locked --release --manifest-path rust/Cargo.toml -- --compare
 cargo run --locked --release --manifest-path rust/Cargo.toml -- --web rust.html
 ```
 
-두 CLI의 옵션은 같다. `--json`은 네 정책의 전체 실행 기록을 출력한다. `--compare`로 스케줄러별 ATT를 비교한다. `--web`으로 만든 `out.html`은 브라우저에서 연다.
+두 CLI의 옵션은 같다. `--json`은 네 정책의 전체 실행 기록을 출력한다. `--compare`로 스케줄러별 ATT를 비교한다. `--web`으로 만든 `out.html`은 브라우저에서 연다. 생성된 페이지는 외부 리소스와 네트워크 연결을 차단하고 내장 데이터만 사용한다.
 `--log`를 추가하면 도착·배정·완료 기록을 출력한다.
 
 | `--scheduler` 값 | 방식 |
