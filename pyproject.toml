@@ -1,0 +1,20 @@
+[project]
+name = "skyport-scheduling"
+version = "0.1.0"
+requires-python = "==3.13.18"
+dependencies = []
+
+[project.optional-dependencies]
+figures = ["matplotlib>=3.10,<4"]
+
+[dependency-groups]
+dev = [
+  "pytest>=8,<10",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+pythonpath = ["python", "."]
+testpaths = ["python/tests"]

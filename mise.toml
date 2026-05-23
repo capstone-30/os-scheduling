@@ -1,0 +1,22 @@
+[tools]
+uv = "0.13.14"
+
+[tasks.setup]
+run = "uv sync --locked"
+
+[tasks.dev]
+run = "uv run --locked python python/main.py --input inputs/input.txt --compare"
+
+[tasks.build]
+run = "uv run --locked python python/main.py --input inputs/input.txt --web out.html"
+
+[tasks.test]
+run = [
+  "uv run --locked python -m pytest",
+  "cargo test --locked --manifest-path rust/Cargo.toml",
+  "uv run --locked python benchmarks/compare_results.py",
+]
+
+[tasks.check]
+description = "기본 검사"
+run = [{ task = "test" }]

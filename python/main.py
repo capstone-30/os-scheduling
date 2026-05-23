@@ -1,0 +1,68 @@
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+from core.engine import SimulationEngine
+from core.models import Passenger, PassengerClass
+from data_io.parser import load_passengers
+from data_io.reporter import print_report
+from schedulers import SCHEDULERS
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="SkyPort check-in counter scheduler simulator")
+    default_input = Path(__file__).resolve().parents[1] / "inputs/input.txt"
+    parser.add_argument("--input", "-i", default=default_input, help="Input CSV or whitespace data file")
+    parser.add_argument("--scheduler", "-s", choices=SCHEDULERS, default="hybrid")
+    parser.add_argument("--compare", action="store_true", help="Run every scheduler and print ATT comparison")
+    parser.add_argument("--json", action="store_true", help="Print all scheduler traces as JSON")
+    parser.add_argument("--web", metavar="PATH", help="Write a browser-checkable HTML GUI")
+    parser.add_argument("--log", action="store_true", help="Print event log after a headless run")
+    args = parser.parse_args(argv)
+
+    passengers = load_passengers(args.input)
+    if args.json:
+        from data_io.trace import build_trace
+
+        print(json.dumps(build_trace(passengers, args.scheduler)))
+        return 0
+    if args.web:
+        from data_io.trace import write_web_gui
+
+        path = write_web_gui(passengers, args.scheduler, args.web)
+        print(f"Wrote web GUI: {path}")
+        return 0
+
+    if args.compare:
+        print_comparison(passengers)
+        return 0
+
+    scheduler = SCHEDULERS[args.scheduler]()
+    engine = SimulationEngine(passengers, scheduler)
+    snapshot = engine.run()
+    print_report(snapshot, sys.stdout)
+    if args.log:
+        print("\nEvent log")
+        for event in engine.events:
+            print(event)
+    return 0
+
+
+def print_comparison(passengers: list[Passenger]) -> None:
+    print("Scheduler              ATT     FIRST   BUSINESS   ECONOMY")
+    for key, scheduler_cls in SCHEDULERS.items():
+        engine = SimulationEngine(passengers, scheduler_cls())
+        metrics = engine.run_final()
+        print(
+            f"{scheduler_cls.name:<20} {metrics.overall_att:>6.2f}  "
+            f"{metrics.class_att[PassengerClass.FIRST]:>7.2f}  "
+            f"{metrics.class_att[PassengerClass.BUSINESS]:>9.2f}  "
+            f"{metrics.class_att[PassengerClass.ECONOMY]:>8.2f}"
+        )
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,0 +1,26 @@
+# 실행 옵션과 입력 파일
+
+저장소 루트에서 [Python 또는 Rust](../../README.md#시작하기)를 사용합니다. JSON 스냅샷과 웹 화면의 관계는 [구현 방향](../architecture/plan.md#구현-방향)을 참고합니다.
+
+## 실행 옵션
+
+```bash
+python3 python/main.py --input inputs/input.txt --compare
+python3 python/main.py --input inputs/input.txt --web out.html
+cargo run --locked --release --manifest-path rust/Cargo.toml -- --compare
+cargo run --locked --release --manifest-path rust/Cargo.toml -- --web rust.html
+```
+
+두 CLI의 옵션은 같다. `--json`은 네 정책의 전체 실행 기록을 출력한다. `--compare`로 스케줄러별 ATT를 비교한다. `--web`으로 만든 `out.html`은 브라우저에서 연다.
+`--log`를 추가하면 도착·배정·완료 기록을 출력한다.
+
+| `--scheduler` 값 | 방식 |
+| --- | --- |
+| `fcfs` | 도착 순서 |
+| `priority` | 등급 우선순위 |
+| `sjf` | 서비스 시간이 짧은 순 |
+| `hybrid` | 등급별 큐·전용 카운터·work stealing·aging 조합 |
+
+## 입력 파일
+
+기본 입력은 [input.txt](../../inputs/input.txt)다. [input_light.txt](../../inputs/input_light.txt)와 [input_heavy.txt](../../inputs/input_heavy.txt)는 도착 시각만 바꿔 부하를 조절한 입력이다. 열 순서와 허용값은 [입력 규약](../features/spec.md#요구사항)을 따른다.

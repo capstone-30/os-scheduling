@@ -1,0 +1,184 @@
+% !TEX program = xelatex
+% IEEEtran selects ptm before fontspec loads. Use TU metrics during setup.
+\DeclareFontFamily{TU}{ptm}{}
+\DeclareFontShape{TU}{ptm}{m}{n}{<->ssub*lmr/m/n}{}
+\DeclareFontShape{TU}{ptm}{bx}{n}{<->ssub*lmr/bx/n}{}
+\DeclareFontShape{TU}{ptm}{m}{it}{<->ssub*lmr/m/it}{}
+\DeclareFontShape{TU}{ptm}{bx}{it}{<->ssub*lmr/bx/it}{}
+\documentclass[conference]{IEEEtran}
+\usepackage{fontspec}
+\setmainfont[
+  BoldFont=Times New Roman Bold.ttf,
+  ItalicFont=Times New Roman Italic.ttf,
+  BoldItalicFont=Times New Roman Bold Italic.ttf,
+  SmallCapsFont=Times New Roman.ttf
+]{Times New Roman.ttf}
+\usepackage{kotex}
+% Keep Korean upright even in IEEEtran's italic headings.
+\setmainhangulfont[
+  SmallCapsFont=UnBatang.ttf,
+  BoldFont=UnBatangBold.ttf,
+  ItalicFont=UnBatang.ttf,
+  BoldItalicFont=UnBatangBold.ttf
+]{UnBatang.ttf}
+\setsanshangulfont[
+  SmallCapsFont=UnBatang.ttf,
+  BoldFont=UnBatangBold.ttf,
+  ItalicFont=UnBatang.ttf,
+  BoldItalicFont=UnBatangBold.ttf
+]{UnBatang.ttf}
+\usepackage{amsmath,booktabs,graphicx,color,url}
+\usepackage[hidelinks]{hyperref}
+\renewcommand{\abstractname}{초록}
+\renewcommand{\IEEEkeywordsname}{주제어}
+\renewcommand{\refname}{참고문헌}
+\renewcommand{\figurename}{그림}
+\renewcommand{\tablename}{표}
+\renewcommand{\arraystretch}{1.1}
+\graphicspath{{figures/}{docs/development/figures/}}
+
+\title{SkyPort의 Python 구현과 Rust 구현 비교\\비선점 스케줄링의 배정 기록과 실행 비용 분석}
+\author{\IEEEauthorblockN{정상겸}}
+\begin{document}
+\maketitle
+\suppressfloats[t]
+\begin{abstract}
+평균 반환 시간이 같아도 스케줄링 정책에 따라 승객이 이용하는 카운터는 달라질 수 있다.
+공항 체크인 카운터 5대를 모사하는 SkyPort의 스케줄링 정책 네 가지를 Python과 Rust로 구현했다. 입력 48종에 각 정책을 적용하고 tick마다 대기열과 카운터 배정, 서비스 완료 기록을 대조했다. 총 192개 조합에서 두 구현의 기록이 모두 일치했다. 부하가 낮을 때 SJF와 HybridMLQ의 평균 반환 시간은 모두 7.68 tick이었다. 그러나 SJF에서 HybridMLQ로 바꾸면 승객 50명 중 9명이 배정받은 카운터가 달라졌다.
+기본 입력으로 네 정책을 모두 실행한 명령행 프로그램(CLI)의 실행 시간 중앙값은 Python 23.47\,ms, Rust 2.38\,ms였다. HybridMLQ 엔진만 실행했을 때의 중앙값은 각각 0.151\,ms와 0.0034\,ms였다.
+\end{abstract}
+\begin{IEEEkeywords}
+비선점 스케줄링, 차등 테스트, 실행 기록, Python, Rust
+\end{IEEEkeywords}
+
+\section{서론}
+공항에 동시에 도착한 두 승객이 곧바로 체크인을 시작한다고 하자. 두 승객에게 배정한 카운터를 서로 바꿔도 서비스 시작 시각은 같다. 이때는 평균 반환 시간은 물론 승객별 반환 시간을 비교해도 배정 규칙의 차이를 알 수 없다. 승객의 등급에 따라 우선 배정할 카운터가 정해져 있다면 누가 어느 카운터를 이용했는지까지 확인해야 한다.
+
+이 연구에서는 SkyPort에 차등 테스트~\cite{diff}를 적용했다. 차등 테스트는 여러 구현에 같은 입력을 주고 출력의 차이에서 결함의 단서를 찾는 방법이다. 먼저 같은 정책을 적용한 Python과 Rust 구현의 상태를 tick마다 대조했다. 이어 정책을 바꿨을 때 평균값만으로는 드러나지 않는 배정 차이가 있는지 살펴봤다. 두 프로그램이 같은 비교표를 출력하는 데 걸린 시간과 메모리 사용량도 측정했다.
+
+\section{시뮬레이션 모델}
+\subsection{시간과 배정 규칙}
+승객은 한 번에 한 카운터에서만 서비스를 받는다. 카운터 5대의 처리 속도는 같으며 한 번 시작한 서비스는 중단하지 않는다. tick마다 먼저 새로 도착한 승객을 대기열에 넣고 서비스가 끝난 카운터를 비운다. 이어 빈 카운터에 번호순으로 승객을 배정한 뒤 남은 서비스 시간을 1씩 줄인다. 따라서 서비스가 끝난 바로 그 tick에 다음 승객을 배정할 수 있다.
+
+승객 $i$의 도착 시각을 $a_i$, 서비스 시작 시각을 $b_i$, 서비스 시간을 $s_i$라 하면 완료 시각은 $C_i=b_i+s_i$이다. 승객 $n$명의 평균 반환 시간(average turnaround time, ATT)은
+\begin{equation}
+\mathrm{ATT}=\frac{1}{n}\sum_{i=1}^{n}(C_i-a_i)
+\label{eq:att}
+\end{equation}
+이다. 식~(\ref{eq:att})에서 시간의 단위는 시뮬레이션의 tick이다. 입력과 배정 기록이 같으면 컴퓨터의 처리 속도와 관계없이 ATT도 같다.
+
+\subsection{스케줄링 정책}
+FCFS는 도착 순서대로 승객을 배정한다. Fixed-Priority는 FIRST, BUSINESS, ECONOMY 순으로 우선순위를 두며 같은 등급에서는 먼저 도착한 승객을 고른다. 비선점 SJF는 전체 대기열에서 서비스 시간이 가장 짧은 승객을 고른다. 세 정책 모두 카운터별 선호 등급을 고려하지 않는다.
+
+HybridMLQ에서 C1, C2, C3는 각각 FIRST, BUSINESS, ECONOMY 등급의 승객을 우선 배정한다. 담당 등급의 대기열이 비면 다른 대기열에서 승객을 고른다. 공용 카운터 C4와 C5는 항상 전체 대기열에서 고른다. 원칙적으로 서비스 시간이 가장 짧은 승객이 우선이다. 다만 C3에서는 10 tick 이상 기다린 ECONOMY 승객이 있으면 그중 응답비 $(w_i+s_i)/s_i$가 가장 큰 승객을 고른다. 여기서 $w_i$는 승객이 지금까지 기다린 시간이다. 네 정책 모두 우선순위가 끝까지 같으면 승객 ID 순으로 배정한다.
+
+\section{구현과 검증 방법}
+\subsection{승객 상태와 배정 기록}
+Python 엔진에서는 승객 목록과 대기열이 같은 승객 객체를 참조한다. 승객을 배정할 때 이 객체에 서비스 시작 시각과 카운터 번호를 기록하고 서비스가 끝나면 완료 시각을 추가한다. 기록 모드에서는 tick마다 승객과 카운터 객체를 복사한다.
+
+Rust 엔진은 대기열에서 꺼낸 승객 데이터와 서비스 시작 시각, 카운터 번호를 하나의 배정 기록에 담는다. 서비스가 끝나면 \texttt{Option::take}로 배정 기록을 꺼내 카운터를 비운다. 완료 시각은 시작 시각에 서비스 시간을 더해 구한다. 두 구현은 상태를 표현하는 방식이 달라 실행 기록을 공통 JSON 형식으로 변환한 뒤 비교했다.
+
+\subsection{실험 입력과 비교 항목}
+승객 50명의 등급과 서비스 시간은 고정하고 도착 시각만 달리해 기준 입력 세 종류를 만들었다. 부하 $\rho$는 총 서비스 시간을 카운터 수와 마지막 도착 시각의 곱으로 나눈 값이다. 합성 입력은 승객 수 $N$(10, 50, 100, 250, 500명)과 부하 $\rho$(0.8, 1.2, 2.4)를 조합해 만들었다. 각 조합에 난수 시드 30--32를 적용했다. 총 서비스 시간은 $6N$으로 고정하고 마지막 도착 시각은 $6N/(5\rho)$로 설정했다~\cite{skyport}.
+
+입력과 정책의 각 조합에서 초기 상태부터 마지막 승객의 서비스가 끝날 때까지 카운터별 승객과 남은 서비스 시간, 등급별 대기 순서, 이벤트, 승객별 서비스 구간을 비교했다. 전체 ATT와 등급별 ATT는 소수 둘째 자리까지 대조했다.
+
+\begin{table}[t]
+\centering
+\caption{기준 입력별 전체 ATT (tick). 두 구현의 결과가 일치했다.}
+\label{tab:att}
+\footnotesize
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+입력 & FCFS & Fixed-Priority & SJF & HybridMLQ \\
+\midrule
+$\rho=0.65$ & 7.68 & 7.68 & 7.68 & 7.68 \\
+$\rho=1.31$ & 19.52 & 22.50 & 14.90 & 15.88 \\
+$\rho=2.61$ & 30.90 & 35.16 & 23.68 & 25.02 \\
+\bottomrule
+\end{tabular}
+\end{table}
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{assignment_changes.pdf}
+\caption{SJF에서 HybridMLQ로 바꿨을 때 배정받은 카운터(왼쪽 막대)와 서비스 시작 시각(오른쪽 막대)이 달라진 승객 수}
+\label{fig:changes}
+\end{figure}
+
+승객 ID를 기준으로 SJF와 HybridMLQ의 서비스 기록을 짝지었다. 배정받은 카운터가 달라진 승객과 서비스 시작 시각이 달라진 승객을 따로 집계했다. 둘 다 달라진 승객은 양쪽에 포함했다.
+
+\newpage
+\section{실험 결과}
+\subsection{평균 반환 시간과 카운터 배정}
+입력 48종과 네 정책을 조합한 192건 모두에서 두 구현의 실행 기록이 일치했다. 기준 입력별 ATT는 표~\ref{tab:att}에 정리했다.
+
+부하가 낮을 때 SJF와 HybridMLQ의 ATT는 모두 7.68 tick이었지만 승객 9명은 정책에 따라 배정받은 카운터가 달랐다(그림~\ref{fig:changes}). 예를 들어 SJF는 C1에 P01을 배정했고 HybridMLQ는 같은 카운터에 FIRST 등급인 P02를 배정했다.
+기본 입력에서 SJF를 HybridMLQ로 바꾸자 전체 ATT는 0.98 tick 늘었고 FIRST 등급의 ATT는 12.87 tick 줄었다.
+\begin{table}[t]
+\centering
+\caption{네 정책을 모두 실행한 CLI의 실행 시간과 최대 RSS의 중앙값(각 30회)}
+\label{tab:cost}
+\footnotesize
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+& \multicolumn{2}{c}{실행 시간 (ms)} & \multicolumn{2}{c}{최대 RSS (KiB)} \\
+\cmidrule(lr){2-3}\cmidrule(l){4-5}
+부하 & Python & Rust & Python & Rust \\
+\midrule
+0.65 & 23.77 & 2.35 & 22,600 & 2,448 \\
+1.31 & 23.47 & 2.38 & 22,592 & 2,448 \\
+2.61 & 23.54 & 2.27 & 22,592 & 2,464 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{elapsed_time.pdf}
+\caption{부하별 CLI 실행 시간. 점은 30회에 걸쳐 측정한 개별 값이고 가로선은 중앙값이다. 두 그래프의 세로축 눈금은 서로 다르다.}
+\label{fig:timing}
+\end{figure}
+
+\subsection{실행 비용 측정 방법}
+실험 환경은 macOS 27.2.1 arm64이며 Python 3.13.18을 사용했다. Rust 프로그램은 rustc 1.100.1로 릴리스 모드에서 빌드했다. 입력마다 두 프로그램을 한 번씩 예열한 뒤 실행 순서를 번갈아 바꾸며 각각 30회 측정했다. 두 구현 모두 중간 스냅샷과 이벤트를 생성하지 않고 마지막에만 전체 및 등급별 ATT를 계산했다.
+
+CLI는 매번 새 프로세스에서 실행했다. 실행 시간에는 프로세스 시작과 종료, 입력 파싱, 네 정책 실행과 비교표 출력이 모두 포함된다. 엔진은 같은 프로세스에서 입력을 한 번만 읽고 정책별로 상태 초기화부터 최종 통계 계산까지 시간을 쟀다. 빌드와 기록 검증은 두 측정에서 제외했다.
+
+\subsection{실행 시간과 메모리 사용량}
+기본 입력에서 CLI 실행 시간 중앙값의 95\% 신뢰구간은 Python 23.32--23.93\,ms, Rust 2.21--2.50\,ms였다. 각 측정이 독립이라고 가정하고 30개 측정값을 오름차순으로 정렬해 10번째와 21번째 값을 구간의 양 끝으로 삼았다. 세 기준 입력 모두에서 실행 시간과 최대 상주 메모리(RSS)의 중앙값은 Rust 구현이 더 작았다(표~\ref{tab:cost}, 그림~\ref{fig:timing}).
+
+\newpage
+\begin{table}[h]
+\centering
+\caption{정책별 엔진 실행 시간의 중앙값과 사분위 범위(IQR), 기본 입력 기준(마이크로초)}
+\label{tab:engine}
+\footnotesize
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+& \multicolumn{2}{c}{Python} & \multicolumn{2}{c}{Rust} \\
+\cmidrule(lr){2-3}\cmidrule(l){4-5}
+정책 & 중앙값 & IQR & 중앙값 & IQR \\
+\midrule
+FCFS & 126.42 & 1.05 & 3.54 & 0.12 \\
+Fixed-Priority & 87.96 & 0.74 & 2.40 & 0.08 \\
+SJF & 128.15 & 0.78 & 3.08 & 0.23 \\
+HybridMLQ & 151.15 & 1.17 & 3.42 & 0.08 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+CLI는 네 정책을 함께 실행하므로 표~\ref{tab:engine}의 정책별 실행 시간과의 차이를 시작 비용으로 볼 수 없다.
+
+합성 입력은 시드별로 30회 측정해 중앙값을 구한 뒤 세 값 중 가운데 값을 택했다. $\rho=1.2$에서 승객 수를 50명에서 500명으로 늘리자 HybridMLQ 실행 시간은 Python이 0.133\,ms에서 1.977\,ms로, Rust가 0.0032\,ms에서 0.04125\,ms로 늘었다. 승객 500명에 $\rho=2.4$일 때는 각각 4.510\,ms와 0.1195\,ms가 걸렸다.
+
+\section{한계 및 결론}
+평균 반환 시간이 같아도 카운터 배정은 달라질 수 있다. 승객별 기록을 대조하면 이 차이를 확인할 수 있지만 두 구현의 공통 오류는 놓칠 수 있다. 연속 측정값 간의 상관관계와 계측 오차도 고려해야 한다. 자료구조와 대기열 탐색 방식이 달라 실행 비용은 이 장비와 두 구현에 한정해 해석해야 한다.
+\begin{thebibliography}{00}\raggedright
+\bibitem{diff}
+W. M. McKeeman, “Differential testing for software,”
+\emph{Digital Technical Journal}, vol. 10, no. 1, pp. 100--107, 1998.
+\bibitem{skyport}
+SkyPort, “Simulation engines, workloads and benchmark samples,” project repository.
+\url{https://github.com/capstone-30/os-scheduling}
+\end{thebibliography}
+\end{document}

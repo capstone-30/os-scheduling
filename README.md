@@ -1,92 +1,77 @@
-# SkyPort 체크인 카운터 스케줄러
+# SkyPort
 
-운영체제 텀 프로젝트로 구현한 **비선점형 다중 프로세서 체크인 카운터 스케줄링 시뮬레이터**입니다. 공항 체크인 카운터를 CPU에, 승객을 프로세스에 대응시켜 여러 스케줄링 정책을 시뮬레이션하고 평균 대기 시간(ATT)을 비교합니다.
+## 소개
 
-## 디렉터리 구조
+SkyPort는 공항 체크인 카운터를 CPU로, 승객을 프로세스로 모델링하는 비선점형 스케줄링 시뮬레이터입니다.
 
-```
-skyport/
-├── core/         # 시뮬레이션 엔진, 데이터 모델
-├── io/           # 입력 파서, 결과 리포터
-├── schedulers/   # FCFS, Priority, SJF, HybridMLQ
-├── gui/          # Tkinter GUI / HTML 웹 GUI
-└── main.py       # CLI 진입점
-tests/            # pytest 단위 테스트
-input.txt         # 예제 입력
-DESIGN_SPEC.md    # 설계 명세
-```
+[시작하기](#시작하기) · [사용 방법](#사용-방법) · [테스트](#테스트) · [관련 문서](#관련-문서)
 
-## 실행 방법
+### 핵심 기능
 
-### 헤드리스 실행 (기본: HybridMLQ)
+같은 승객 명단을 네 가지 정책으로 처리해 평균 반환 시간(ATT)을 비교합니다.
 
-```bash
-python3 -m skyport.main --input input.txt --scheduler hybrid
-```
+<p align="center">
+  <img src="docs/features/assets/core-features.svg" alt="SkyPort 핵심 기능: 스케줄러 비교, 승객 및 등급별 결과 리포트, 타임라인 기반 웹 GUI, 도착·배정·완료 이벤트 로그" width="100%"/>
+</p>
 
-### 모든 스케줄러 ATT 비교
+### 주요 화면
 
-```bash
-python3 -m skyport.main --input input.txt --compare
-```
+[SkyPort 웹 GUI 열기](https://capstone-30.github.io/os-scheduling/)
 
-### Tkinter GUI 실행
+![SkyPort 웹 GUI: 카운터·대기열·간트 차트·ATT 비교](docs/features/assets/skyport-web-preview.png)
 
-```bash
-python3 -m skyport.main --input input.txt --gui
-```
+## 기술 스택
 
-### 브라우저용 HTML GUI 생성
+Python 3.13.18 · Rust stable과 Cargo · 정적 HTML. 테스트에는 pytest, 논문 그림에는 matplotlib을 사용합니다.
 
-```bash
-python3 -m skyport.main --input input.txt --scheduler hybrid --web skyport_gui.html
-```
+### 아키텍처
 
-생성된 HTML은 스케줄러 선택, Play / Pause / Step / Reset, 시간 직접 입력(`Go`), 타임라인 슬라이더 탐색을 지원합니다.
+Python과 Rust 구현이 입력과 출력 형식을 공유합니다. 엔진을 유지하면서 스케줄러만 교체할 수 있습니다. [설계 문서](docs/architecture/plan.md) · [구조도](docs/architecture/assets/system-architecture.svg)
 
-### 이벤트 로그 출력
+## 시작하기
 
-```bash
-python3 -m skyport.main --input input.txt --scheduler hybrid --log
+저장소 루트에서 `mise install`과 `mise run setup`을 순서대로 실행합니다. [작업 목록](mise.toml)은 `mise tasks`로 확인하고 기본 검사는 `mise run check`로 실행합니다.
+
+### 사전 요구사항
+
+[Python 3.13.18](.python-version) 또는 Rust 중 하나를 준비합니다. Python 구현은 표준 라이브러리만 사용합니다.
+
+### 설치 및 실행
+
+저장소 루트에서 사용할 구현의 명령 하나를 실행합니다. Rust는 첫 빌드 때 의존성을 내려받습니다.
+
+```sh
+uv run --locked python python/main.py --input inputs/input.txt --compare
 ```
 
-## 지원 스케줄러
-
-| 키 | 이름 | 설명 |
-| --- | --- | --- |
-| `fcfs` | FCFS | 도착 순 처리 (baseline) |
-| `priority` | Priority | 고정 클래스 우선순위 (baseline) |
-| `sjf` | SJF | 비선점형 최단 작업 우선 (baseline) |
-| `hybrid` | HybridMLQ | 클래스별 큐 + 우선순위 보호 + spill-over + HRRN |
-
-## 입력 형식
-
-두 가지 형식을 모두 지원합니다.
-
-**CSV 형식**
-
-```csv
-passenger_id,arrival_time,class,service_time
-P01,0,ECONOMY,7
+```sh
+cargo run --locked --release --manifest-path rust/Cargo.toml -- --compare
 ```
 
-**공백 구분 형식 (과제 제공 포맷)**
+기본 입력의 ATT는 FCFS 19.52, Fixed-Priority 22.50, 비선점 SJF 14.90, HybridMLQ 15.88입니다.
 
-```text
-1 0 3 7
-2 0 1 12
+## 사용 방법
+
+브라우저에서 시간에 따른 대기열과 배정 결과를 보려면 아래 명령으로 만든 `out.html`을 엽니다.
+
+```sh
+uv run --locked python python/main.py --input inputs/input.txt --web out.html
 ```
 
-열 순서는 `id`, `arrival_time`, `class`(1=FIRST, 2=BUSINESS, 3=ECONOMY), `service_time` 입니다.
+[실행 옵션](docs/api/README.md#실행-옵션) · [입력 파일](docs/api/README.md#입력-파일) · [실험과 논문](docs/development/paper.md)
 
 ## 테스트
 
-```bash
-python3 -m pytest tests/
+`mise run setup`이 pytest를 설치합니다. Rust 검사와 교차 검증에는 Cargo도 필요합니다.
+
+```sh
+mise run test
 ```
 
-## 참고 문서
+[환경 준비와 교차 검증](docs/development/testing.md) · [검증 결과](docs/development/validation.md)
 
-- [DESIGN_SPEC.md](DESIGN_SPEC.md) — 설계 명세 및 HybridMLQ 알고리즘 상세
-- `과제.pdf` — 원본 과제 명세
-- `보고서.docx` — 최종 보고서
+## 관련 문서
+
+[프로젝트 문서 목차](docs/README.md)에서 설계, 개발과 검증, 기능, API, 설계 결정, 운영 자료를 찾을 수 있다.
+
+[작업 지침](AGENTS.md) · [팀 구성](docs/README.md#팀-구성) · [구현 비교](docs/development/comparative-analysis.md) · [웹 배포](docs/operations/README.md)
