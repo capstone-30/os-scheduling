@@ -7,7 +7,7 @@
 | 분류 | 문서 |
 | --- | --- |
 | [구조](architecture/) | [기술 구조](architecture/overview.md) |
-| [개발](development/) | [검증 결과](development/results.md) · [구현 비교](development/comparative-analysis.md) · [논문](development/skyport-paper.pdf) · [원고](development/skyport-paper.tex) · [교차 검증](development/testing.md) · [논문 빌드](development/paper.md) · [문서 작성과 관리](development/documentation.md) |
+| [개발](development/) | [검증 결과](development/results.md) · [이전 구현 비교](development/comparative-analysis.md) · [논문](development/skyport-paper.pdf) · [원고](development/skyport-paper.tex) · [테스트](development/testing.md) · [논문 빌드](development/paper.md) · [문서 작성과 관리](development/documentation.md) |
 | [기능](features/) | [요구사항](features/requirements.md) |
 | [API](api/) | [입력 파일과 JSON 출력](api/README.md) |
 | [설계 결정](decisions/) | [결정 기록 안내](decisions/README.md) |

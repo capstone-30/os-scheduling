@@ -1,10 +1,10 @@
 # 검증 결과 — SkyPort
 
-[두 구현의 교차 검증과 실행 비용](comparative-analysis.md)은 별도로 정리했다.
+[단일화 이전의 교차 검증과 실행 비용](comparative-analysis.md)은 별도로 정리했다.
 
 ## 기준선
 
-`python3 python/main.py --input <입력> --compare`로 전체 ATT를 구했다. 괄호 안은 FIRST / BUSINESS / ECONOMY 순으로 등급별 ATT를 나타낸다.
+`cargo run --locked --release -- --input <입력> --compare`로 전체 ATT를 구했다. 괄호 안은 FIRST / BUSINESS / ECONOMY 순으로 등급별 ATT를 나타낸다.
 부하는 `총 서비스 시간 / (카운터 5대 × 마지막 도착 시각)`이다.
 
 | 입력 | 부하 | FCFS | Fixed-Priority | SJF | HybridMLQ |
@@ -30,11 +30,11 @@
 
 같은 입력에서 SJF와 HybridMLQ의 반올림 전 ATT를 비교했다. 전체 ATT는 SJF가 35건에서 더 낮았고 10건은 같았다. FIRST 등급의 ATT는 SJF가 24건, HybridMLQ가 12건에서 더 낮았고 9건은 같았다. 기준 입력에서 관찰한 HybridMLQ의 FIRST 등급 개선 효과는 승객 구성에 따라 달라진다.
 
-[회귀 테스트](../../python/tests/test_benchmarks.py)는 합성 입력 45종을 다시 생성해 표의 중앙값과 정책별 비교 건수를 확인한다.
+위 수치는 [이전 구현 비교](comparative-analysis.md#승객-수와-부하의-영향) 당시 합성 입력 45종을 실행해 기록한 보존 결과다.
 
 ## aging 임계값 스윕
 
-`python/schedulers/multilevel.py`의 `ECONOMY_AGING_THRESHOLD`를 바꿔 HybridMLQ의 ATT를 비교했다. 각 셀은 전체 / FIRST / BUSINESS / ECONOMY 순으로 읽는다.
+`src/schedulers.rs`의 `AGING_THRESHOLD`를 바꿔 HybridMLQ의 ATT를 비교했다. 각 셀은 전체 / FIRST / BUSINESS / ECONOMY 순으로 읽는다.
 
 | 임계값 | `input.txt` | `input_heavy.txt` |
 | --- | --- | --- |

@@ -1,14 +1,10 @@
-# Python과 Rust 교차 검증 — SkyPort
+# 테스트 — SkyPort
 
-저장소 루트에서 두 구현의 테스트를 실행하고, 같은 입력으로 생성한 기록을 비교합니다.
+## 회귀 테스트
 
-```bash
-uv sync --locked
-uv run --locked python -m pytest
-cargo test --locked --manifest-path rust/Cargo.toml
-uv run --locked python benchmarks/compare_results.py
-```
+저장소 루트에서 `cargo test --locked` 또는 `mise run check`를 실행한다. CI에서는 `cargo test --locked --all-targets`로 전체 타깃을 검사한다.
 
-기본 교차 검증은 기준 입력 3종을 사용합니다. 검증 도구와 벤치마크는 Cargo가 빌드한 실행 파일의 실제 경로를 읽으므로 별도의 빌드 경로 설정이 필요 없습니다.
+- [시뮬레이션](../../tests/simulation.rs)은 입력 검증, 배정 순서, 비선점, aging, 시간 제한, 기록 모드와 최종 결과 모드의 동등성, JSON 이스케이프를 검사한다.
+- [CLI](../../tests/cli.rs)는 [기준 입력 3종](results.md#기준선)의 전체 JSON 출력 해시, 웹 GUI의 데이터 삽입과 CSP, CLI 옵션 및 오류 처리를 검사한다. 출력 해시를 갱신하기 전에 변경된 tick과 정책을 확인한다.
 
-Python 테스트는 [합성 입력 45종의 ATT](results.md#합성-입력의-정책별-att)와 [원자료의 실행 순서별 통계](comparative-analysis.md#cli-실행-순서의-영향)도 확인합니다. 두 구현의 합성 입력 기록까지 대조하려면 [전체 벤치마크](comparative-analysis.md#재현-방법)를 실행합니다.
+단일화 이전의 성능 측정 기록과 원자료는 [이전 구현 비교](comparative-analysis.md)에 보존한다.

@@ -229,7 +229,6 @@
       renderMetrics(snap);
       renderGantt(snap);
       renderLog();
-      renderComparison();
       syncTimeControls(snap);
     }
 
@@ -322,7 +321,6 @@
 
     function updateTimelineBounds() {
       $("timeline").max = activeSnapshots().length - 1;
-      $("timeInput").max = finalTime();
     }
 
     function seekToIndex(nextIndex) {
@@ -366,6 +364,7 @@
       selectedKey = schedulerSelect.value;
       index = 0;
       updateTimelineBounds();
+      renderComparison();
       render();
     });
     $("goTime").addEventListener("click", () => seekToTime($("timeInput").value));
@@ -382,6 +381,7 @@
         play();
       }
     });
+    renderComparison();
     render();
   </script>
 </body>

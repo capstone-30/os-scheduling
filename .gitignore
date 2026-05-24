@@ -16,23 +16,14 @@ Desktop.ini
 !.env.example
 !.env.sample
 !.env.template
-
-# Logs
-*.log
-logs/
-
-# Python
-__pycache__/
-*.py[cod]
-
-# Virtual environments
 .venv/
 venv/
 env/
 ENV/
 
-# Tests and tooling
-.pytest_cache/
+# Logs
+*.log
+logs/
 
 # Generated reports and exports
 results/
@@ -48,8 +39,8 @@ tmp/
 *.synctex.gz
 *.toc
 
-# Generated web GUI (main.py --web <path>)
+# Generated web GUI (skyport --web <path>)
 /*.html
 
 # Rust
-/rust/target/
+target/

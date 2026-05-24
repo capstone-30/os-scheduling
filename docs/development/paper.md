@@ -19,4 +19,4 @@
 tectonic -Z search-path="/System/Library/Fonts/Supplemental" docs/development/skyport-paper.tex
 ```
 
-그림을 다시 생성하려면 `uv run --locked --extra figures python docs/development/generate_paper_figures.py`를 먼저 실행한다.
+논문은 단일화 이전 실험 기록이다. 빌드에는 보관된 [배정 변화](figures/assignment_changes.pdf)와 [실행 시간](figures/elapsed_time.pdf) 그림을 그대로 사용한다.

@@ -1,18 +1,18 @@
 # 실행 옵션과 입력 파일 — SkyPort
 
-저장소 루트에서 [Python 또는 Rust](../../README.md#시작하기)를 사용합니다. JSON 스냅샷과 웹 화면의 관계는 [구현 방향](../architecture/overview.md#구현-방향)을 참고합니다.
+저장소 루트에서 [Rust CLI](../../README.md#시작하기)를 사용합니다. JSON 스냅샷과 웹 화면의 관계는 [구현 방향](../architecture/overview.md#구현-방향)을 참고합니다.
 
 ## 실행 옵션
 
 ```bash
-python3 python/main.py --input inputs/input.txt --compare
-python3 python/main.py --input inputs/input.txt --web out.html
-cargo run --locked --release --manifest-path rust/Cargo.toml -- --compare
-cargo run --locked --release --manifest-path rust/Cargo.toml -- --web rust.html
+cargo run --locked --release -- --compare
+cargo run --locked --release -- --input inputs/input_heavy.txt --scheduler sjf --log
+cargo run --locked --release -- --json
+cargo run --locked --release -- --web out.html
 ```
 
-두 CLI의 옵션은 같다. `--json`은 네 정책의 전체 실행 기록을 출력한다. `--compare`로 스케줄러별 ATT를 비교한다. `--web`으로 만든 `out.html`은 브라우저에서 연다. 생성된 페이지는 외부 리소스와 네트워크 연결을 차단하고 내장 데이터만 사용한다.
-`--log`를 추가하면 도착·배정·완료 기록을 출력한다.
+기본 정책은 `hybrid`다. `--json`은 네 정책의 전체 실행 기록을 출력한다. `--compare`로 스케줄러별 ATT를 비교한다. `--web`으로 만든 `out.html`은 브라우저에서 연다. 생성된 페이지는 외부 리소스와 네트워크 연결을 차단하고 내장 데이터만 사용한다.
+단일 정책 실행에 `--log`를 추가하면 도착·배정·완료 기록을 출력한다.
 
 | `--scheduler` 값 | 방식 |
 | --- | --- |
